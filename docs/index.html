@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chamele-On Board: Katil, Virüs ve Mühendis</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
+        .container { background: #1e293b; padding: 30px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); width: 440px; text-align: center; }
+        h1 { margin-bottom: 20px; color: #38bdf8; font-size: 22px; }
+        input, select { width: 100%; padding: 12px; margin: 8px 0; background: #0f172a; border: 1px solid #334155; color: white; border-radius: 6px; font-size: 14px; }
+        button { width: 100%; padding: 12px; background: #0284c7; border: none; color: white; font-weight: bold; border-radius: 6px; cursor: pointer; margin-top: 10px; transition: 0.2s; }
+        button:hover { background: #0369a1; }
+        .screen { display: none; }
+        .active { display: block; }
+        #gameCanvas { background: #090d16; border: 2px solid #334155; border-radius: 8px; cursor: crosshair; }
+        .info-panel { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px; color: #94a3b8; }
+        .code-box { background: #0f172a; padding: 8px; border-radius: 6px; color: #4ade80; font-family: monospace; font-size: 13px; margin: 8px 0; word-break: break-all; border: 1px dashed #334155; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- GİRİŞ EKRANI -->
+    <div id="loginScreen" class="screen active">
+        <h1>🦎 Güvenli Giriş Sistemi</h1>
+        <p style="margin-bottom:15px; color:#94a3b8; font-size:13px;">Gmail adresini gir, sistem sana özel uzun şifre ve kod üretsin.</p>
+        <input type="email" id="userEmail" placeholder="E-posta adresiniz (örn: ali@gmail.com)">
+        <button onclick="registerUser()">Kayıt Ol / Kod Al</button>
+    </div>
+
+    <!-- KOD GÖSTERİM EKRANI -->
+    <div id="codeScreen" class="screen">
+        <h1>🔑 Sana Özel Kodların</h1>
+        <p style="font-size:12px; color:#94a3b8;">Bu kodlar daha önce hiç verilmedi ve tamamen sana özel!</p>
+        <div style="text-align:left; margin-top:10px; font-size:12px; color:#cbd5e1;">Şifreniz:</div>
+        <div class="code-box" id="displayPass"></div>
+        <div style="text-align:left; margin-top:10px; font-size:12px; color:#cbd5e1;">Oturum Güvenlik Kodunuz:</div>
+        <div class="code-box" id="displayToken"></div>
+        <button onclick="goToLobby()">Lobiye İlerle</button>
+    </div>
+
+    <!-- LOBİ EKRANI -->
+    <div id="lobbyScreen" class="screen">
+        <h1>Oda ve Lobi Yönetimi</h1>
+        <p id="welcomeMsg" style="color:#38bdf8; margin-bottom:10px; font-size:13px;"></p>
+        
+        <button onclick="createRoom()">Oda Oluştur</button>
+        <p id="roomCodeDisplay" style="margin: 8px 0; font-weight: bold; color: #4ade80;"></p>
+        
+        <input type="text" id="joinCodeInput" placeholder="Oda Kodunu Gir (Örn: 4892)">
+        <button onclick="joinRoom()" style="background: #16a34a;">Odaya Katıl</button>
+
+        <hr style="border:0; border-top:1px solid #334155; margin:15px 0;">
+
+        <label style="text-align:left; display:block; font-size:12px; color:#94a3b8;">Harita Seçimi:</label>
+        <select id="mapSelect">
+            <option value="1">Harita 1: Uzay İstasyonu</option>
+            <option value="2">Harita 2: Sualtı Üssü</option>
+            <option value="3">Harita 3: Siber Lab</option>
+        </select>
+
+        <button onclick="startGame()" style="background: #dc2626;" id="startBtn">Oyunu Başlat (Rolleri Dağıt)</button>
+    </div>
+
+    <!-- OYUN EKRANI -->
+    <div id="gameScreen" class="screen">
+        <div class="info-panel">
+            <span id="roleDisplay">Rol: Yükleniyor...</span>
+            <span id="statusDisplay">Durum: Aktif</span>
+        </div>
+        <canvas id="gameCanvas" width="380" height="340"></canvas>
+        <p id="gameInstructions" style="font-size:11px; color:#94a3b8; margin-top:8px;">Yön tuşları ile hareket et, R tuşu ile kamufle ol.</p>
+        <button onclick="leaveGame()" style="background: #475569; padding:5px; font-size:11px;">Lobiye Dön</button>
+    </div>
+</div>
+
+<script>
+    // Kullanılan kodların tekrar verilmemesi için hafıza havuzu
+    const usedCodes = new Set();
+    const usedTokens = new Set();
+
+    let currentUser = null;
+    let userPassword = "";
+    let userSecurityToken = "";
+    let currentRoom = null;
+    let playerRole = "Mühendis"; // Mühendis, Katil veya Virüs
+
+    // Oyun Değişkenleri
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let player = { x: 50, y: 50, size: 18, color: '#38bdf8', speed: 3 };
+    let enemy = { x: 300, y: 300, size: 18, color: '#dc2626', speed: 2.2 };
+    let keys = {};
+
+    function generateLongCode(length) {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+        let result = '';
+        for (let i = 0; i < length; i++) {
+            result += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return result;
+    }
+
+    function registerUser() {
+        const email = document.getElementById('userEmail').value;
+        if(!email || !email.includes('@')) {
+            alert("Lütfen geçerli bir e-posta adresi girin!");
+            return;
+        }
+        currentUser = email;
+
+        // Tamamen eşsiz, uzun şifre ve token üret (Asla çakışmaz)
+        do {
+            userPassword = generateLongCode(12);
+        } while (usedCodes.has(userPassword));
+        usedCodes.add(userPassword);
+
+        do {
+            userSecurityToken = generateLongCode(24);
+        } while (usedTokens.has(userSecurityToken));
+        usedTokens.add(userSecurityToken);
+
+        document.getElementById('displayPass').innerText = userPassword;
+        document.getElementById('displayToken').innerText = userSecurityToken;
+        
+        switchScreen('codeScreen');
+    }
+
+    function goToLobby() {
+        document.getElementById('welcomeMsg').innerText = `Kullanıcı: ${currentUser}`;
+        switchScreen('lobbyScreen');
+    }
+
+    function switchScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    function createRoom() {
+        const code = Math.floor(1000 + Math.random() * 9000).toString();
+        currentRoom = code;
+        document.getElementById('roomCodeDisplay').innerText = `Oda Kodun: ${code}`;
+        alert("Oda kuruldu! Arkadaşına bu kodu vererek katılmasını sağlayabilirsin.");
+    }
+
+    function joinRoom() {
+        const code = document.getElementById('joinCodeInput').value;
+        if(!code) {
+            alert("Lütfen oda kodunu gir!");
+            return;
+        }
+        currentRoom = code;
+        alert(`${code} nolu odaya başarıyla bağlandın!`);
+    }
+
+    function startGame() {
+        switchScreen('gameScreen');
+        
+        // Rastgele Rol Dağılımı (Mühendis, Katil veya Virüs)
+        const roles = ["Mühendis", "Katil", "Virüs"];
+        playerRole = roles[Math.floor(Math.random() * roles.length)];
+        
+        document.getElementById('roleDisplay').innerText = `Rolün: ${playerRole}`;
+        
+        if(playerRole === "Katil") {
+            player.color = '#ef4444'; // Kırmızı
+            document.getElementById('gameInstructions').innerText = "Amacın: Gizlice yaklaş ve mühendisleri avla!";
+        } else if(playerRole === "Virüs") {
+            player.color = '#a855f7'; // Mor
+            document.getElementById('gameInstructions').innerText = "Amacın: Sen de saklan, görünmeden sistemi zehirle!";
+        } else {
+            player.color = '#38bdf8'; // Mavi
+            document.getElementById('gameInstructions').innerText = "Amacın: Katil ve Virüsten saklan, R ile kamufle ol!";
+        }
+        
+        requestAnimationFrame(gameLoop);
+    }
+
+    window.addEventListener('keydown', e => keys[e.key] = true);
+    window.addEventListener('keyup', e => keys[e.key] = false);
+
+    function update() {
+        if(keys['ArrowUp'] && player.y > 0) player.y -= player.speed;
+        if(keys['ArrowDown'] && player.y < canvas.height - player.size) player.y += player.speed;
+        if(keys['ArrowLeft'] && player.x > 0) player.x -= player.speed;
+        if(keys['ArrowRight'] && player.x < canvas.width - player.size) player.x += player.speed;
+
+        // R tuşu ile kamufle olma (Renk değiştirme)
+        if(keys['r'] || keys['R']) {
+            if(playerRole === "Mühendis" || playerRole === "Virüs") {
+                const colors = ['#38bdf8', '#4ade80', '#fbbf24', '#334155', '#0f172a'];
+                player.color = colors[Math.floor(Math.random() * colors.length)];
+            }
+        }
+
+        // Düşman (Katil veya avcı) yapay zeka hareketi
+        if(enemy.x < player.x) enemy.x += 0.8;
+        if(enemy.x > player.x) enemy.x -= 0.8;
+        if(enemy.y < player.y) enemy.y += 0.8;
+        if(enemy.y > player.y) enemy.y -= 0.8;
+
+        // Temas kontrolü
+        let dist = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+        if(dist < 18 && playerRole === "Mühendis") {
+            player.color = '#000000'; // Yakalanırsa siyah renk olur
+            document.getElementById('statusDisplay').innerText = "Durum: YAKALANDIN!";
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Oyuncu
+        ctx.fillStyle = player.color;
+        ctx.fillRect(player.x, player.y, player.size, player.size);
+
+        // Katil/Tehdit unsuru
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(enemy.x, enemy.y, enemy.size, enemy.size);
+    }
+
+    function gameLoop() {
+        update();
+        draw();
+        if(document.getElementById('gameScreen').classList.contains('active')) {
+            requestAnimationFrame(gameLoop);
+        }
+    }
+
+    function leaveGame() {
+        switchScreen('lobbyScreen');
+    }
+</script>
+
+</body>
+</html>
