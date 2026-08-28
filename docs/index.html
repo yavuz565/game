@@ -2,236 +2,338 @@
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chamele-On Board: Katil, Virüs ve Mühendis</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chamele-On 3D: Mobil & PC Saklambaç</title>
+    <!-- 3D Oyun Motoru: Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        body { background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
-        .container { background: #1e293b; padding: 30px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); width: 440px; text-align: center; }
-        h1 { margin-bottom: 20px; color: #38bdf8; font-size: 22px; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; -webkit-user-select: none; }
+        body { background: #0f172a; color: #f8fafc; overflow: hidden; margin: 0; width: 100vw; height: 100vh; }
+        
+        .ui-container { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; display: flex; justify-content: center; align-items: center; background: rgba(15, 23, 42, 0.95); z-index: 10; }
+        .panel { background: #1e293b; padding: 25px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.8); width: 380px; text-align: center; border: 1px solid #334155; }
+        h1 { margin-bottom: 15px; color: #38bdf8; font-size: 22px; }
         input, select { width: 100%; padding: 12px; margin: 8px 0; background: #0f172a; border: 1px solid #334155; color: white; border-radius: 6px; font-size: 14px; }
         button { width: 100%; padding: 12px; background: #0284c7; border: none; color: white; font-weight: bold; border-radius: 6px; cursor: pointer; margin-top: 10px; transition: 0.2s; }
         button:hover { background: #0369a1; }
         .screen { display: none; }
         .active { display: block; }
-        #gameCanvas { background: #090d16; border: 2px solid #334155; border-radius: 8px; cursor: crosshair; }
-        .info-panel { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px; color: #94a3b8; }
-        .code-box { background: #0f172a; padding: 8px; border-radius: 6px; color: #4ade80; font-family: monospace; font-size: 13px; margin: 8px 0; word-break: break-all; border: 1px dashed #334155; }
+
+        /* Oyun İçi HUD */
+        #gameHUD { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; display: none; z-index: 5; }
+        .crosshair { position: absolute; top: 50%; left: 50%; width: 8px; height: 8px; background: white; border-radius: 50%; transform: translate(-50%, -50%); opacity: 0.6; }
+        .hud-info { position: absolute; top: 15px; left: 15px; background: rgba(0,0,0,0.6); padding: 10px; border-radius: 8px; pointer-events: auto; }
+        .hud-info h2 { color: #38bdf8; margin-bottom: 3px; font-size: 15px; }
+        .hud-info p { color: #cbd5e1; font-size: 11px; margin-bottom: 3px; }
+        
+        .color-picker-box { margin-top: 5px; display: flex; align-items: center; justify-content: space-between; }
+        .color-picker-box label { font-size: 11px; color: #38bdf8; font-weight: bold; }
+        #playerColorInput { width: 40px; height: 30px; border: none; cursor: pointer; background: none; }
+
+        #statusAlert { position: absolute; top: 15px; right: 15px; color: #ef4444; font-weight: bold; font-size: 18px; text-shadow: 2px 2px 0 #000; }
+
+        /* Mobil Kontroller (Dokunmatik Joystick ve Butonlar) */
+        .mobile-controls { position: absolute; bottom: 20px; left: 20px; display: flex; gap: 10px; pointer-events: auto; z-index: 6; }
+        .control-pad { display: grid; grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(2, 50px); gap: 5px; }
+        .control-btn { background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.4); color: white; font-size: 18px; font-weight: bold; border-radius: 8px; display: flex; justify-content: center; align-items: center; cursor: pointer; }
+        .control-btn:active { background: rgba(255, 255, 255, 0.5); }
+        
+        .mobile-actions { position: absolute; bottom: 20px; right: 20px; pointer-events: auto; z-index: 6; display: flex; flex-direction: column; gap: 10px; }
+        .action-btn { width: 70px; height: 70px; background: #0284c7; border: none; border-radius: 50%; color: white; font-weight: bold; font-size: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
     </style>
 </head>
 <body>
 
-<div class="container">
-    <!-- GİRİŞ EKRANI -->
-    <div id="loginScreen" class="screen active">
-        <h1>🦎 Güvenli Giriş Sistemi</h1>
-        <p style="margin-bottom:15px; color:#94a3b8; font-size:13px;">Gmail adresini gir, sistem sana özel uzun şifre ve kod üretsin.</p>
-        <input type="email" id="userEmail" placeholder="E-posta adresiniz (örn: ali@gmail.com)">
-        <button onclick="registerUser()">Kayıt Ol / Kod Al</button>
-    </div>
+<canvas id="gameCanvas" style="display: block;"></canvas>
 
-    <!-- KOD GÖSTERİM EKRANI -->
-    <div id="codeScreen" class="screen">
-        <h1>🔑 Sana Özel Kodların</h1>
-        <p style="font-size:12px; color:#94a3b8;">Bu kodlar daha önce hiç verilmedi ve tamamen sana özel!</p>
-        <div style="text-align:left; margin-top:10px; font-size:12px; color:#cbd5e1;">Şifreniz:</div>
-        <div class="code-box" id="displayPass"></div>
-        <div style="text-align:left; margin-top:10px; font-size:12px; color:#cbd5e1;">Oturum Güvenlik Kodunuz:</div>
-        <div class="code-box" id="displayToken"></div>
-        <button onclick="goToLobby()">Lobiye İlerle</button>
-    </div>
-
-    <!-- LOBİ EKRANI -->
-    <div id="lobbyScreen" class="screen">
-        <h1>Oda ve Lobi Yönetimi</h1>
-        <p id="welcomeMsg" style="color:#38bdf8; margin-bottom:10px; font-size:13px;"></p>
-        
-        <button onclick="createRoom()">Oda Oluştur</button>
-        <p id="roomCodeDisplay" style="margin: 8px 0; font-weight: bold; color: #4ade80;"></p>
-        
-        <input type="text" id="joinCodeInput" placeholder="Oda Kodunu Gir (Örn: 4892)">
-        <button onclick="joinRoom()" style="background: #16a34a;">Odaya Katıl</button>
-
-        <hr style="border:0; border-top:1px solid #334155; margin:15px 0;">
-
-        <label style="text-align:left; display:block; font-size:12px; color:#94a3b8;">Harita Seçimi:</label>
-        <select id="mapSelect">
-            <option value="1">Harita 1: Uzay İstasyonu</option>
-            <option value="2">Harita 2: Sualtı Üssü</option>
-            <option value="3">Harita 3: Siber Lab</option>
-        </select>
-
-        <button onclick="startGame()" style="background: #dc2626;" id="startBtn">Oyunu Başlat (Rolleri Dağıt)</button>
-    </div>
-
-    <!-- OYUN EKRANI -->
-    <div id="gameScreen" class="screen">
-        <div class="info-panel">
-            <span id="roleDisplay">Rol: Yükleniyor...</span>
-            <span id="statusDisplay">Durum: Aktif</span>
+<!-- OYUN İÇİ HUD VE KONTROLLER -->
+<div id="gameHUD">
+    <div class="crosshair"></div>
+    <div class="hud-info">
+        <h2 id="hudRole">Rol: Yükleniyor...</h2>
+        <p id="hudTarget">Görev: Hayatta Kal!</p>
+        <div class="color-picker-box">
+            <label>Renk:</label>
+            <input type="color" id="playerColorInput" value="#38bdf8" oninput="changePlayerColor(this.value)">
         </div>
-        <canvas id="gameCanvas" width="380" height="340"></canvas>
-        <p id="gameInstructions" style="font-size:11px; color:#94a3b8; margin-top:8px;">Yön tuşları ile hareket et, R tuşu ile kamufle ol.</p>
-        <button onclick="leaveGame()" style="background: #475569; padding:5px; font-size:11px;">Lobiye Dön</button>
+    </div>
+    <div id="statusAlert"></div>
+
+    <!-- Mobil Ekran Tuşları -->
+    <div class="mobile-controls">
+        <div class="control-pad">
+            <div></div>
+            <div class="control-btn" ontouchstart="moveForward=true" ontouchend="moveForward=false" onmousedown="moveForward=true" onmouseup="moveForward=false">⬆️</div>
+            <div></div>
+            <div class="control-btn" ontouchstart="moveLeft=true" ontouchend="moveLeft=false" onmousedown="moveLeft=true" onmouseup="moveLeft=false">⬅️</div>
+            <div class="control-btn" ontouchstart="moveBackward=true" ontouchend="moveBackward=false" onmousedown="moveBackward=true" onmouseup="moveBackward=false">⬇️</div>
+            <div class="control-btn" ontouchstart="moveRight=true" ontouchend="moveRight=false" onmousedown="moveRight=true" onmouseup="moveRight=false">➡️</div>
+        </div>
+    </div>
+    
+    <div class="mobile-actions">
+        <button class="action-btn" onclick="triggerCamouflage()">Rengi Kopyala</button>
+    </div>
+</div>
+
+<!-- GİRİŞ VE LOBİ ARAYÜZÜ -->
+<div class="ui-container" id="uiContainer">
+    <div class="panel">
+        
+        <!-- İSİM VE LOBİ EKRANI -->
+        <div id="lobbyScreen" class="screen active">
+            <h1>🦎 Chamele-On 3D</h1>
+            <input type="text" id="playerNameInput" placeholder="Oyuncu Adını Gir (Örn: Ali)">
+            <button onclick="createRoom()">Oda Oluştur</button>
+            <p id="roomCodeDisplay" style="margin: 8px 0; font-weight: bold; color: #4ade80; font-size: 14px;"></p>
+            
+            <input type="text" id="joinCodeInput" placeholder="Oda Kodunu Gir">
+            <button onclick="joinRoom()" style="background: #16a34a;">Odaya Katıl</button>
+            
+            <hr style="border:0; border-top:1px solid #334155; margin:12px 0;">
+            <label style="text-align:left; display:block; font-size:12px; color:#94a3b8;">Harita Seç:</label>
+            <select id="mapSelect">
+                <option value="1">Harita 1: Uzay İstasyonu</option>
+                <option value="2">Harita 2: Sualtı Üssü</option>
+                <option value="3">Harita 3: Siber Lab</option>
+            </select>
+            <button onclick="startGame()" style="background: #dc2626; font-size: 15px; padding: 12px;">🚀 OYUNU BAŞLAT</button>
+        </div>
     </div>
 </div>
 
 <script>
-    // Kullanılan kodların tekrar verilmemesi için hafıza havuzu
-    const usedCodes = new Set();
-    const usedTokens = new Set();
-
-    let currentUser = null;
-    let userPassword = "";
-    let userSecurityToken = "";
-    let currentRoom = null;
-    let playerRole = "Mühendis"; // Mühendis, Katil veya Virüs
-
-    // Oyun Değişkenleri
-    const canvas = document.getElementById('gameCanvas');
-    const ctx = canvas.getContext('2d');
-    let player = { x: 50, y: 50, size: 18, color: '#38bdf8', speed: 3 };
-    let enemy = { x: 300, y: 300, size: 18, color: '#dc2626', speed: 2.2 };
-    let keys = {};
-
-    function generateLongCode(length) {
-        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
-        let result = '';
-        for (let i = 0; i < length; i++) {
-            result += chars.charAt(Math.floor(Math.random() * chars.length));
-        }
-        return result;
-    }
-
-    function registerUser() {
-        const email = document.getElementById('userEmail').value;
-        if(!email || !email.includes('@')) {
-            alert("Lütfen geçerli bir e-posta adresi girin!");
-            return;
-        }
-        currentUser = email;
-
-        // Tamamen eşsiz, uzun şifre ve token üret (Asla çakışmaz)
-        do {
-            userPassword = generateLongCode(12);
-        } while (usedCodes.has(userPassword));
-        usedCodes.add(userPassword);
-
-        do {
-            userSecurityToken = generateLongCode(24);
-        } while (usedTokens.has(userSecurityToken));
-        usedTokens.add(userSecurityToken);
-
-        document.getElementById('displayPass').innerText = userPassword;
-        document.getElementById('displayToken').innerText = userSecurityToken;
-        
-        switchScreen('codeScreen');
-    }
-
-    function goToLobby() {
-        document.getElementById('welcomeMsg').innerText = `Kullanıcı: ${currentUser}`;
-        switchScreen('lobbyScreen');
-    }
-
-    function switchScreen(screenId) {
-        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-        document.getElementById(screenId).classList.add('active');
-    }
+    let playerRole = "Mühendis";
+    let playerName = "Oyuncu";
 
     function createRoom() {
-        const code = Math.floor(1000 + Math.random() * 9000).toString();
-        currentRoom = code;
+        const code = Math.floor(1000 + Math.random() * 9000);
         document.getElementById('roomCodeDisplay').innerText = `Oda Kodun: ${code}`;
-        alert("Oda kuruldu! Arkadaşına bu kodu vererek katılmasını sağlayabilirsin.");
     }
 
     function joinRoom() {
         const code = document.getElementById('joinCodeInput').value;
-        if(!code) {
-            alert("Lütfen oda kodunu gir!");
-            return;
-        }
-        currentRoom = code;
-        alert(`${code} nolu odaya başarıyla bağlandın!`);
+        if(code) alert(`${code} nolu odaya katıldın!`);
     }
 
     function startGame() {
-        switchScreen('gameScreen');
+        const nameInput = document.getElementById('playerNameInput').value;
+        if(nameInput) playerName = nameInput;
+
+        document.getElementById('uiContainer').style.display = 'none';
+        document.getElementById('gameHUD').style.display = 'block';
         
-        // Rastgele Rol Dağılımı (Mühendis, Katil veya Virüs)
         const roles = ["Mühendis", "Katil", "Virüs"];
         playerRole = roles[Math.floor(Math.random() * roles.length)];
+        document.getElementById('hudRole').innerText = `${playerName} (${playerRole})`;
         
-        document.getElementById('roleDisplay').innerText = `Rolün: ${playerRole}`;
-        
-        if(playerRole === "Katil") {
-            player.color = '#ef4444'; // Kırmızı
-            document.getElementById('gameInstructions').innerText = "Amacın: Gizlice yaklaş ve mühendisleri avla!";
-        } else if(playerRole === "Virüs") {
-            player.color = '#a855f7'; // Mor
-            document.getElementById('gameInstructions').innerText = "Amacın: Sen de saklan, görünmeden sistemi zehirle!";
-        } else {
-            player.color = '#38bdf8'; // Mavi
-            document.getElementById('gameInstructions').innerText = "Amacın: Katil ve Virüsten saklan, R ile kamufle ol!";
-        }
-        
-        requestAnimationFrame(gameLoop);
+        if(playerRole === "Katil") document.getElementById('hudTarget').innerText = "Görev: Mühendisleri Avla!";
+        else if(playerRole === "Virüs") document.getElementById('hudTarget').innerText = "Görev: Saklan, Zehirle!";
+        else document.getElementById('hudTarget').innerText = "Görev: Saklan ve Kamufle Ol!";
+
+        init3DGame(document.getElementById('mapSelect').value);
     }
 
-    window.addEventListener('keydown', e => keys[e.key] = true);
-    window.addEventListener('keyup', e => keys[e.key] = false);
+    // --- THREE.JS 3D MOTORU & MOBİL DESTEK ---
+    let scene, camera, renderer, walls = [];
+    let enemyMesh, enemyBox;
+    let playerBox = new THREE.Box3();
+    let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+    let velocity = new THREE.Vector3();
+    let direction = new THREE.Vector3();
+    let pitch = 0, yaw = 0;
+    let flashlight;
 
-    function update() {
-        if(keys['ArrowUp'] && player.y > 0) player.y -= player.speed;
-        if(keys['ArrowDown'] && player.y < canvas.height - player.size) player.y += player.speed;
-        if(keys['ArrowLeft'] && player.x > 0) player.x -= player.speed;
-        if(keys['ArrowRight'] && player.x < canvas.width - player.size) player.x += player.speed;
+    function init3DGame(mapType) {
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gameCanvas') });
+        renderer.setSize(window.innerWidth, window.innerHeight);
 
-        // R tuşu ile kamufle olma (Renk değiştirme)
-        if(keys['r'] || keys['R']) {
-            if(playerRole === "Mühendis" || playerRole === "Virüs") {
-                const colors = ['#38bdf8', '#4ade80', '#fbbf24', '#334155', '#0f172a'];
-                player.color = colors[Math.floor(Math.random() * colors.length)];
+        walls = [];
+        
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+        
+        flashlight = new THREE.PointLight(0xffffff, 1, 30);
+        camera.add(flashlight);
+        scene.add(camera);
+
+        createMap(mapType);
+
+        // Katil Bot
+        const enemyGeo = new THREE.BoxGeometry(2, 4, 2);
+        const enemyMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.2 });
+        enemyMesh = new THREE.Mesh(enemyGeo, enemyMat);
+        enemyMesh.position.set(20, 2, 20);
+        scene.add(enemyMesh);
+        enemyBox = new THREE.Box3().setFromObject(enemyMesh);
+
+        camera.position.set(0, 2, 0);
+
+        // Telefonda parmakla etrafa bakma (Touch Look) veya PC'de fare kilidi
+        let isTouchMoving = false, lastTouchX = 0, lastTouchY = 0;
+        
+        window.addEventListener('touchstart', (e) => {
+            if(e.target.closest('.hud-info') || e.target.closest('.mobile-controls') || e.target.closest('.mobile-actions')) return;
+            isTouchMoving = true;
+            lastTouchX = e.touches[0].clientX;
+            lastTouchY = e.touches[0].clientY;
+        });
+
+        window.addEventListener('touchmove', (e) => {
+            if (!isTouchMoving) return;
+            let dx = e.touches[0].clientX - lastTouchX;
+            let dy = e.touches[0].clientY - lastTouchY;
+            yaw -= dx * 0.005;
+            pitch -= dy * 0.005;
+            pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, pitch));
+            camera.rotation.set(pitch, yaw, 0, 'YXZ');
+            lastTouchX = e.touches[0].clientX;
+            lastTouchY = e.touches[0].clientY;
+        });
+
+        window.addEventListener('touchend', () => { isTouchMoving = false; });
+
+        // PC Fare Bakışı
+        document.addEventListener('mousemove', (event) => {
+            if (document.pointerLockElement === document.body) {
+                yaw -= event.movementX * 0.002;
+                pitch -= event.movementY * 0.002;
+                pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, pitch));
+                camera.rotation.set(pitch, yaw, 0, 'YXZ');
+            }
+        });
+
+        document.body.addEventListener('click', (e) => {
+            if(e.target.closest('.hud-info') || e.target.closest('.mobile-controls') || e.target.closest('.mobile-actions')) return;
+            document.body.requestPointerLock();
+        });
+
+        animate();
+    }
+
+    function changePlayerColor(hexColor) {
+        flashlight.color.set(hexColor);
+    }
+
+    function triggerCamouflage() {
+        const randomColors = ['#ff4500', '#00ff00', '#ffff00', '#ff00ff', '#00ffff'];
+        let chosen = randomColors[Math.floor(Math.random() * randomColors.length)];
+        document.getElementById('playerColorInput').value = chosen;
+        changePlayerColor(chosen);
+    }
+
+    // Klavye Kontrolleri (PC için)
+    document.addEventListener('keydown', (e) => {
+        if(e.code === 'KeyW' || e.code === 'ArrowUp') moveForward = true;
+        if(e.code === 'KeyS' || e.code === 'ArrowDown') moveBackward = true;
+        if(e.code === 'KeyA' || e.code === 'ArrowLeft') moveLeft = true;
+        if(e.code === 'KeyD' || e.code === 'ArrowRight') moveRight = true;
+    });
+    document.addEventListener('keyup', (e) => {
+        if(e.code === 'KeyW' || e.code === 'ArrowUp') moveForward = false;
+        if(e.code === 'KeyS' || e.code === 'ArrowDown') moveBackward = false;
+        if(e.code === 'KeyA' || e.code === 'ArrowLeft') moveLeft = false;
+        if(e.code === 'KeyD' || e.code === 'ArrowRight') moveRight = false;
+    });
+
+    function createMap(type) {
+        let floorColor, wallColor, fogColor;
+        if(type === "1") { floorColor = 0x111827; wallColor = 0x374151; fogColor = 0x030712; scene.fog = new THREE.Fog(fogColor, 0, 35); }
+        else if (type === "2") { floorColor = 0x1e3a8a; wallColor = 0x0284c7; fogColor = 0x0f172a; scene.fog = new THREE.FogExp2(fogColor, 0.04); }
+        else { floorColor = 0x090d16; wallColor = 0x9333ea; fogColor = 0x0f172a; scene.fog = new THREE.Fog(fogColor, 10, 45); scene.add(new THREE.GridHelper(100, 50, 0x4ade80, 0x334155)); }
+        
+        scene.background = new THREE.Color(fogColor);
+
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), new THREE.MeshStandardMaterial({color: floorColor, roughness: 0.8}));
+        floor.rotation.x = -Math.PI / 2;
+        scene.add(floor);
+
+        const wallMat = new THREE.MeshStandardMaterial({color: wallColor, roughness: 0.3});
+        for(let i=0; i<30; i++) {
+            let w = Math.random() * 4 + 2, h = 8, d = Math.random() * 4 + 2;
+            const cube = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+            let posX, posZ;
+            do {
+                posX = (Math.random() - 0.5) * 70;
+                posZ = (Math.random() - 0.5) * 70;
+            } while (Math.abs(posX) < 12 && Math.abs(posZ) < 12);
+            cube.position.set(posX, h/2, posZ);
+            scene.add(cube);
+            walls.push(new THREE.Box3().setFromObject(cube)); 
+        }
+        
+        walls.push(new THREE.Box3(new THREE.Vector3(-51, 0, -51), new THREE.Vector3(-49, 10, 51)));
+        walls.push(new THREE.Box3(new THREE.Vector3(49, 0, -51), new THREE.Vector3(51, 10, 51)));
+        walls.push(new THREE.Box3(new THREE.Vector3(-51, 0, -51), new THREE.Vector3(51, 10, -49)));
+        walls.push(new THREE.Box3(new THREE.Vector3(-51, 0, 49), new THREE.Vector3(51, 10, 51)));
+    }
+
+    function checkCollision(nextPos) {
+        playerBox.setFromCenterAndSize(nextPos, new THREE.Vector3(2, 4, 2));
+        for(let i=0; i<walls.length; i++) {
+            if(playerBox.intersectsBox(walls[i])) return true;
+        }
+        return false;
+    }
+
+    let prevTime = performance.now();
+    function animate() {
+        requestAnimationFrame(animate);
+
+        const time = performance.now();
+        const delta = (time - prevTime) / 1000;
+        prevTime = time;
+
+        direction.z = Number(moveForward) - Number(moveBackward);
+        direction.x = Number(moveRight) - Number(moveLeft);
+        direction.normalize();
+
+        if (moveForward || moveBackward) velocity.z = direction.z * 14 * delta;
+        else velocity.z = 0;
+        
+        if (moveLeft || moveRight) velocity.x = direction.x * 14 * delta;
+        else velocity.x = 0;
+
+        let nextPosX = camera.position.clone().addScaledVector(getForwardVector(), velocity.z).addScaledVector(getRightVector(), velocity.x);
+        
+        if(!checkCollision(nextPosX)) {
+            camera.position.copy(nextPosX);
+        }
+
+        if(playerRole === "Mühendis") {
+            let dx = camera.position.x - enemyMesh.position.x;
+            let dz = camera.position.z - enemyMesh.position.z;
+            let dist = Math.sqrt(dx*dx + dz*dz);
+            if(dist > 2) {
+                enemyMesh.position.x += (dx/dist) * 1.8 * delta;
+                enemyMesh.position.z += (dz/dist) * 1.8 * delta;
+                enemyBox.setFromObject(enemyMesh);
+            } else {
+                document.getElementById('statusAlert').innerText = "YAKALANDIN!";
             }
         }
-
-        // Düşman (Katil veya avcı) yapay zeka hareketi
-        if(enemy.x < player.x) enemy.x += 0.8;
-        if(enemy.x > player.x) enemy.x -= 0.8;
-        if(enemy.y < player.y) enemy.y += 0.8;
-        if(enemy.y > player.y) enemy.y -= 0.8;
-
-        // Temas kontrolü
-        let dist = Math.hypot(player.x - enemy.x, player.y - enemy.y);
-        if(dist < 18 && playerRole === "Mühendis") {
-            player.color = '#000000'; // Yakalanırsa siyah renk olur
-            document.getElementById('statusDisplay').innerText = "Durum: YAKALANDIN!";
-        }
+        renderer.render(scene, camera);
     }
 
-    function draw() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-        // Oyuncu
-        ctx.fillStyle = player.color;
-        ctx.fillRect(player.x, player.y, player.size, player.size);
-
-        // Katil/Tehdit unsuru
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(enemy.x, enemy.y, enemy.size, enemy.size);
+    function getForwardVector() {
+        const dir = new THREE.Vector3(0, 0, -1);
+        dir.axisAngle ? null : dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+        return dir;
+    }
+    
+    function getRightVector() {
+        const dir = new THREE.Vector3(1, 0, 0);
+        dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+        return dir;
     }
 
-    function gameLoop() {
-        update();
-        draw();
-        if(document.getElementById('gameScreen').classList.contains('active')) {
-            requestAnimationFrame(gameLoop);
-        }
-    }
-
-    function leaveGame() {
-        switchScreen('lobbyScreen');
-    }
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
 </script>
 
 </body>
