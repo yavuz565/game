@@ -1,437 +1,689 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Backrooms: Ultra Fotogerçekçi Kabus</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Courier New', Courier, monospace; user-select: none; }
-        body { background: #000; color: #fff; overflow: hidden; width: 100vw; height: 100vh; }
-        
-        #menu { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; background: #0a0802; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 10; }
-        h1 { color: #eab308; font-size: 32px; margin-bottom: 20px; text-shadow: 0 0 15px #ca8a04; text-align: center; }
-        button { padding: 15px 35px; background: #ca8a04; border: none; color: white; font-size: 18px; font-weight: bold; cursor: pointer; border-radius: 5px; box-shadow: 0 0 20px rgba(234, 179, 8, 0.4); }
-        button:hover { background: #eab308; }
-
-        #hud { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; display: none; z-index: 5; }
-        .crosshair { position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; background: rgba(255,255,255,0.7); border-radius: 50%; transform: translate(-50%, -50%); }
-        
-        #stats { position: absolute; top: 20px; left: 20px; background: rgba(0,0,0,0.85); padding: 15px; border: 1px solid #eab308; font-size: 14px; color: #fef08a; }
-        #interactionPrompt { position: absolute; top: 60%; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.9); border: 1px solid #fff; padding: 10px 20px; font-size: 16px; display: none; color: #fff; }
-        #gameOver, #gameWin { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.96); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 20; text-align: center; }
-        #gameOver h2 { color: #ef4444; font-size: 40px; margin-bottom: 10px; }
-        #gameWin h2 { color: #22c55e; font-size: 40px; margin-bottom: 10px; }
-
-        /* Mobil Kontroller */
-        .mobile-pad { position: absolute; bottom: 20px; left: 20px; display: grid; grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(2, 60px); gap: 5px; pointer-events: auto; z-index: 6; display: none; }
-        .m-btn { background: rgba(255,255,255,0.2); border: 1px solid #fff; color: #fff; font-size: 20px; display: flex; justify-content: center; align-items: center; border-radius: 8px; }
-        .m-actions { position: absolute; bottom: 20px; right: 20px; display: flex; gap: 15px; pointer-events: auto; z-index: 6; display: none; }
-        .action-circle { width: 75px; height: 75px; background: rgba(202,138,4,0.7); border: 2px solid #fff; border-radius: 50%; color: #fff; font-weight: bold; display: flex; justify-content: center; align-items: center; font-size: 13px; text-align: center; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THE LAST KEYS</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;font-family:Arial,sans-serif}
+canvas{display:block}
+#hud{
+  position:fixed;top:18px;left:18px;z-index:5;
+  color:#fff;background:rgba(0,0,0,.62);padding:14px 18px;
+  border:1px solid #777;border-radius:10px;
+  text-shadow:0 0 8px #fff;min-width:230px
+}
+#keys{font-size:20px;color:#ffd83d}
+#danger{color:#ff4444;margin-top:7px;font-weight:bold}
+#help{
+ position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+ color:#ddd;background:rgba(0,0,0,.7);padding:10px 18px;
+ border-radius:8px;z-index:5
+}
+#msg{
+ position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+ color:white;background:rgba(0,0,0,.9);padding:35px 55px;
+ border:2px solid #777;border-radius:14px;text-align:center;
+ font-size:24px;z-index:20;display:none
+}
+#cross{
+ position:fixed;left:50%;top:50%;width:5px;height:5px;
+ background:white;border-radius:50%;transform:translate(-50%,-50%);
+ z-index:4;box-shadow:0 0 6px white
+}
+</style>
 </head>
 <body>
 
-    <div id="menu">
-        <h1>BACKROOMS: GERÇEKÇİ KABUS</h1>
-        <p style="color: #9ca3af; margin-bottom: 20px; text-align: center; max-width: 420px; line-height: 1.5;">Organik, kare olmayan karmaşık koridorlarda 3 anahtar bul, 3 kapıyı aç. Geometrik olmayan kâbus canavardan kaç! F tuşu ile "Selin" kullanıp canavarı 5 saniye dondur.</p>
-        <button onclick="startGame()">OYUNA BAŞLA</button>
-    </div>
+<div id="hud">
+  <div>THE LAST KEYS</div>
+  <div id="keys">🔑 0 / 3</div>
+  <div id="danger">CANAVAR: BEKLENİYOR...</div>
+</div>
 
-    <canvas id="gameCanvas" style="display: block;"></canvas>
+<div id="cross"></div>
+<div id="help">WASD: Hareket &nbsp; | &nbsp; Mouse: Bakış &nbsp; | &nbsp; Shift: Koş</div>
+<div id="msg"></div>
 
-    <div id="hud">
-        <div class="crosshair"></div>
-        <div id="stats">
-            Anahtarlar: <span id="keyCount">0</span>/3<br>
-            Açılan Kapılar: <span id="doorCount">0</span>/3<br>
-            Selin (İksir): <span id="selinCount">0</span> <span style="font-size:10px;">(F tuşu)</span><br>
-            Süre: <span id="timer">0</span>s
-        </div>
-        <div id="interactionPrompt">E tuşuna basılı tut (1sn)...</div>
-    </div>
-
-    <div id="gameOver">
-        <h2>YAKALANDIN!</h2>
-        <p style="margin-bottom:20px;">Seni buldu...</p>
-        <button onclick="location.reload()">TEKRAR DENE</button>
-    </div>
-
-    <div id="gameWin">
-        <h2 id="winTitle">TEBRİKLER!</h2>
-        <p id="winText" style="margin-bottom:20px; font-size: 18px;"></p>
-        <button onclick="location.reload()">ANA MENÜYE DÖN</button>
-    </div>
-
-    <div class="mobile-pad" id="mPad">
-        <div></div><div class="m-btn" ontouchstart="moveForward=true" ontouchend="moveForward=false">⬆️</div><div></div>
-        <div class="m-btn" ontouchstart="moveLeft=true" ontouchend="moveLeft=false">⬅️</div>
-        <div class="m-btn" ontouchstart="moveBackward=true" ontouchend="moveBackward=false">⬇️</div>
-        <div class="m-btn" ontouchstart="moveRight=true" ontouchend="moveRight=false">➡️</div>
-    </div>
-    <div class="mobile-actions" id="mAct">
-        <div class="action-circle" ontouchstart="actionButtonPress()">AL / AÇ</div>
-        <div class="action-circle" style="background: rgba(147,51,234,0.7);" ontouchstart="useSelin()">SELİN KULLAN</div>
-    </div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.min.js"></script>
 
 <script>
-    let scene, camera, renderer, walls = [];
-    let keys = [], doors = [], selins = [];
-    let collectedKeys = 0, openedDoors = 0, selinItems = 0;
-    let monster, monsterParts = [], monsterBox = new THREE.Box3(), playerBox = new THREE.Box3();
-    let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
-    let velocity = new THREE.Vector3(), direction = new THREE.Vector3();
-    let pitch = 0, yaw = 0, gameTime = 0, isPlaying = false;
-    let interactTimer = 0, monsterFrozenTime = 0;
-    let clock = new THREE.Clock();
+/* =========================================================
+   THE LAST KEYS
+   ========================================================= */
 
-    function startGame() {
-        document.getElementById('menu').style.display = 'none';
-        document.getElementById('hud').style.display = 'block';
-        if(/Android|iPhone/i.test(navigator.userAgent)) {
-            document.getElementById('mPad').style.display = 'grid';
-            document.getElementById('mAct').style.display = 'flex';
-        }
-        isPlaying = true;
-        initGame();
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050505);
+scene.fog = new THREE.FogExp2(0x080808,0.025);
+
+const camera = new THREE.PerspectiveCamera(
+  75,innerWidth/innerHeight,.05,500
+);
+camera.position.set(0,1.7,15);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+/* ---------- LIGHT ---------- */
+
+scene.add(new THREE.AmbientLight(0x555555,.28));
+
+const mainLight = new THREE.PointLight(0xffe6bd,1.5,35);
+mainLight.position.set(0,4,5);
+mainLight.castShadow=true;
+scene.add(mainLight);
+
+/* ---------- MATERIALS ---------- */
+
+const floorMat = new THREE.MeshStandardMaterial({
+  color:0x555044,roughness:.92
+});
+
+const wallMat = new THREE.MeshStandardMaterial({
+  color:0x858b5b,roughness:.95
+});
+
+const darkWallMat = new THREE.MeshStandardMaterial({
+  color:0x171719,roughness:1
+});
+
+const metalMat = new THREE.MeshStandardMaterial({
+  color:0x444444,metalness:.8,roughness:.3
+});
+
+/* ---------- FLOOR ---------- */
+
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(120,120),
+  floorMat
+);
+floor.rotation.x=-Math.PI/2;
+floor.receiveShadow=true;
+scene.add(floor);
+
+/* ---------- CEILING ---------- */
+
+const ceiling = new THREE.Mesh(
+  new THREE.PlaneGeometry(120,120),
+  new THREE.MeshStandardMaterial({color:0x353535})
+);
+ceiling.rotation.x=Math.PI/2;
+ceiling.position.y=4.5;
+scene.add(ceiling);
+
+/* ---------- WALL ---------- */
+
+const walls=[];
+
+function wall(x,y,z,w,h,d,material=wallMat){
+  const m=new THREE.Mesh(
+    new THREE.BoxGeometry(w,h,d),
+    material
+  );
+  m.position.set(x,y,z);
+  m.castShadow=true;
+  m.receiveShadow=true;
+  scene.add(m);
+  walls.push(m);
+  return m;
+}
+
+/*
+  Büyük labirent benzeri harita.
+*/
+
+wall(0,2.25,-35,70,4.5,1);
+wall(-35,2.25,0,1,4.5,70);
+wall(35,2.25,0,1,4.5,70);
+wall(0,2.25,35,70,4.5,1);
+
+wall(-18,2.25,-15,30,4.5,1);
+wall(18,2.25,-15,30,4.5,1);
+
+wall(-18,2.25,4,1,4.5,38);
+wall(18,2.25,4,1,4.5,38);
+
+wall(-5,2.25,20,1,4.5,30);
+wall(8,2.25,23,25,4.5,1);
+
+wall(-27,2.25,20,15,4.5,1);
+wall(27,2.25,8,15,4.5,1);
+
+/* ---------- DOORS ---------- */
+
+const doors=[];
+const doorPositions=[
+  new THREE.Vector3(-27,2.2,-15),
+  new THREE.Vector3(5,2.2,23),
+  new THREE.Vector3(27,2.2,8)
+];
+
+function makeDoor(pos,index){
+  const group=new THREE.Group();
+
+  const body=new THREE.Mesh(
+    new THREE.BoxGeometry(2.8,4.1,.45),
+    new THREE.MeshStandardMaterial({
+      color:0x24170e,
+      roughness:.8
+    })
+  );
+  body.castShadow=true;
+  group.add(body);
+
+  const handle=new THREE.Mesh(
+    new THREE.SphereGeometry(.11,12,12),
+    new THREE.MeshStandardMaterial({
+      color:0xffcc55,metalness:.8
+    })
+  );
+  handle.position.set(.9,0,0);
+  group.add(handle);
+
+  group.position.copy(pos);
+  scene.add(group);
+
+  doors.push({
+    object:group,
+    open:false,
+    key:index
+  });
+}
+
+doorPositions.forEach((p,i)=>makeDoor(p,i));
+
+/* ---------- CEILING LAMPS ---------- */
+
+function lamp(x,z,broken=false){
+  const fixture=new THREE.Mesh(
+    new THREE.BoxGeometry(1.6,.12,.55),
+    new THREE.MeshStandardMaterial({
+      color:0xeeeecc,
+      emissive:broken?0x000000:0xfff0c0,
+      emissiveIntensity:broken?0:2
+    })
+  );
+  fixture.position.set(x,4.25,z);
+  scene.add(fixture);
+
+  if(!broken){
+    const l=new THREE.PointLight(0xffe7a8,1.1,10);
+    l.position.set(x,4,z);
+    l.castShadow=true;
+    scene.add(l);
+  }
+}
+
+for(let x=-30;x<=30;x+=10){
+  for(let z=-30;z<=30;z+=12){
+    lamp(x,z,Math.random()<.28);
+  }
+}
+
+/* ---------- KEYS ---------- */
+
+const keys=[];
+const keyPositions=[
+  new THREE.Vector3(-28,1.25,-25),
+  new THREE.Vector3(27,1.25,-27),
+  new THREE.Vector3(25,1.25,27)
+];
+
+function makeKey(pos,i){
+  const g=new THREE.Group();
+
+  const ring=new THREE.Mesh(
+    new THREE.TorusGeometry(.25,.07,10,24),
+    new THREE.MeshStandardMaterial({
+      color:0xffd21c,
+      emissive:0xff9900,
+      emissiveIntensity:1.8,
+      metalness:.8
+    })
+  );
+
+  const shaft=new THREE.Mesh(
+    new THREE.BoxGeometry(.55,.1,.1),
+    ring.material
+  );
+  shaft.position.x=.35;
+
+  const tooth=new THREE.Mesh(
+    new THREE.BoxGeometry(.1,.22,.1),
+    ring.material
+  );
+  tooth.position.set(.55,-.06,0);
+
+  g.add(ring,shaft,tooth);
+  g.position.copy(pos);
+  scene.add(g);
+
+  const glow=new THREE.PointLight(0xffb300,2,5);
+  glow.position.copy(pos);
+  scene.add(glow);
+
+  keys.push({
+    group:g,
+    light:glow,
+    collected:false,
+    baseY:pos.y,
+    index:i
+  });
+}
+
+keyPositions.forEach(makeKey);
+
+/* ---------- RANDOM 3D TOOLS ---------- */
+
+const tools=[];
+
+function createTool(pos,type){
+  const g=new THREE.Group();
+
+  const red=new THREE.MeshStandardMaterial({
+    color:0x991111,
+    metalness:.35,
+    roughness:.5
+  });
+
+  if(type===0){
+    const handle=new THREE.Mesh(
+      new THREE.CylinderGeometry(.07,.07,1.4,12),
+      red
+    );
+    handle.rotation.z=Math.PI/2;
+    const head=new THREE.Mesh(
+      new THREE.BoxGeometry(.55,.2,.25),
+      metalMat
+    );
+    head.position.x=.75;
+    g.add(handle,head);
+  }else if(type===1){
+    const body=new THREE.Mesh(
+      new THREE.BoxGeometry(.35,.9,.3),red
+    );
+    const top=new THREE.Mesh(
+      new THREE.CylinderGeometry(.18,.18,.15,16),
+      metalMat
+    );
+    top.position.y=.5;
+    g.add(body,top);
+  }else{
+    const body=new THREE.Mesh(
+      new THREE.BoxGeometry(.7,.25,.35),red
+    );
+    const handle=new THREE.Mesh(
+      new THREE.CylinderGeometry(.05,.05,.8,12),
+      metalMat
+    );
+    handle.position.y=.45;
+    g.add(body,handle);
+  }
+
+  g.position.copy(pos);
+  g.position.y=.35;
+  scene.add(g);
+
+  tools.push({
+    group:g,
+    phase:Math.random()*10
+  });
+}
+
+/* Rastgele ama oynanabilir bölgelerde */
+[
+ [-12, -26],[12,-25],[-27,-5],[27,-5],
+ [-12,10],[12,14],[-28,28],[27,25],
+ [0,-5],[-10,28],[10,30]
+].forEach((p,i)=>{
+  createTool(new THREE.Vector3(p[0],0,p[1]),i%3);
+});
+
+/* ---------- MONSTER ---------- */
+
+const monster=new THREE.Group();
+
+const monsterBody=new THREE.Mesh(
+  new THREE.CapsuleGeometry(.72,1.6,8,16),
+  new THREE.MeshStandardMaterial({
+    color:0x090909,
+    roughness:1
+  })
+);
+monsterBody.position.y=1.4;
+monsterBody.castShadow=true;
+monster.add(monsterBody);
+
+const head=new THREE.Mesh(
+  new THREE.SphereGeometry(.65,16,16),
+  new THREE.MeshStandardMaterial({
+    color:0x080808,
+    roughness:1
+  })
+);
+head.position.y=2.65;
+monster.add(head);
+
+const eyeMat=new THREE.MeshBasicMaterial({color:0xff1111});
+
+for(const x of [-.22,.22]){
+  const eye=new THREE.Mesh(
+    new THREE.SphereGeometry(.09,10,10),
+    eyeMat
+  );
+  eye.position.set(x,2.72,-.57);
+  monster.add(eye);
+}
+
+scene.add(monster);
+monster.visible=false;
+
+/* ---------- PLAYER ---------- */
+
+const player={
+  velocity:new THREE.Vector3(),
+  yaw:0,
+  pitch:0,
+  speed:4.5,
+  sprint:7
+};
+
+const keysDown={};
+
+addEventListener("keydown",e=>{
+  keysDown[e.code]=true;
+});
+
+addEventListener("keyup",e=>{
+  keysDown[e.code]=false;
+});
+
+renderer.domElement.addEventListener("click",()=>{
+  renderer.domElement.requestPointerLock();
+});
+
+document.addEventListener("mousemove",e=>{
+  if(document.pointerLockElement!==renderer.domElement)return;
+
+  player.yaw-=e.movementX*.0022;
+  player.pitch-=e.movementY*.0022;
+  player.pitch=Math.max(-1.45,Math.min(1.45,player.pitch));
+});
+
+/* ---------- COLLISION ---------- */
+
+function blocked(pos){
+  const radius=.55;
+
+  for(const w of walls){
+    const b=new THREE.Box3().setFromObject(w);
+
+    if(
+      pos.x>b.min.x-radius &&
+      pos.x<b.max.x+radius &&
+      pos.z>b.min.z-radius &&
+      pos.z<b.max.z+radius &&
+      pos.y>b.min.y &&
+      pos.y<b.max.y
+    ){
+      return true;
     }
+  }
 
-    // Gerçekçi Backrooms Duvar Dokusu (Canvas Üzerinden Usulüne Uygun Çizim)
-    function createBackroomsWallTexture() {
-        const canvas = document.createElement('canvas');
-        canvas.width = 512; canvas.height = 512;
-        const ctx = canvas.getContext('2d');
-        
-        // Zemin Arka Planı (Sarı / Hardal tonu)
-        ctx.fillStyle = '#c8963e';
-        ctx.fillRect(0, 0, 512, 512);
+  return false;
+}
 
-        // Kâğıt / Duvar Desenleri (Organik Çizgiler ve Gölgeler)
-        ctx.fillStyle = '#b07e2c';
-        for(let i=0; i<30; i++) {
-            ctx.fillRect(Math.random()*512, Math.random()*512, Math.random()*150+20, Math.random()*15+5);
-        }
+/* ---------- KEY COLLECTION ---------- */
 
-        // Duvar Kaçak Çizgileri ve Eskitme Leke Efektleri
-        ctx.fillStyle = '#6a4a15';
-        for(let i=0; i<15; i++) {
-            ctx.beginPath();
-            ctx.arc(Math.random()*512, Math.random()*512, Math.random()*40+10, 0, Math.PI*2);
-            ctx.fill();
-        }
+let collected=0;
 
-        const texture = new THREE.CanvasTexture(canvas);
-        texture.wrapS = THREE.RepeatWrapping;
-        texture.wrapT = THREE.RepeatWrapping;
-        texture.repeat.set(4, 2);
-        return texture;
+const hudKeys=document.getElementById("keys");
+const danger=document.getElementById("danger");
+const msg=document.getElementById("msg");
+
+function collectKey(k){
+  k.collected=true;
+  k.group.visible=false;
+  k.light.visible=false;
+  collected++;
+
+  hudKeys.textContent=`🔑 ${collected} / 3`;
+
+  doors.forEach(d=>{
+    if(d.key===k.index){
+      d.open=true;
     }
+  });
 
-    function initGame() {
-        scene = new THREE.Scene();
-        scene.background = new THREE.Color(0xb8860b);
-        scene.fog = new THREE.FogExp2(0xb8860b, 0.03);
+  if(collected===3){
+    msg.style.display="block";
+    msg.innerHTML=
+      "ÜÇ ANAHTAR TOPLANDI<br><small>Son kapıya ulaş...</small>";
+    setTimeout(()=>msg.style.display="none",2500);
+  }
+}
 
-        camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gameCanvas'), antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.shadowMap.enabled = true;
+/* ---------- MONSTER AI ---------- */
 
-        // Atmosferik Işıklandırma (Sarı lamba efekti)
-        const ambient = new THREE.AmbientLight(0xffe169, 0.5);
-        scene.add(ambient);
-        const playerLight = new THREE.PointLight(0xfff3a1, 1.4, 18);
-        camera.add(playerLight);
-        scene.add(camera);
+let monsterTimer=0;
+let attackTimer=0;
+let monsterActive=false;
 
-        // Halı Zemin
-        const floorGeo = new THREE.PlaneGeometry(400, 400);
-        const floorMat = new THREE.MeshStandardMaterial({ color: 0x96691c, roughness: 0.95 });
-        const floor = new THREE.Mesh(floorGeo, floorMat);
-        floor.rotation.x = -Math.PI / 2;
-        scene.add(floor);
+function activateMonster(){
+  if(monsterActive)return;
 
-        // Tavan
-        const ceiling = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ color: 0x5a4110 }));
-        ceiling.rotation.x = Math.PI / 2;
-        ceiling.position.y = 5.5;
-        scene.add(ceiling);
+  monsterActive=true;
+  monster.visible=true;
 
-        // 40 Kat Daha Devasa, Organik, Geometrik Olmayan Duvar Yapısı (Kıvrımlı & Serbest Koridorlar)
-        const wallTex = createBackroomsWallTexture();
-        const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.8 });
+  /*
+    Oyuncudan uzakta rastgele bir başlangıç noktası.
+  */
+  const angle=Math.random()*Math.PI*2;
+  monster.position.set(
+    camera.position.x+Math.cos(angle)*22,
+    0,
+    camera.position.z+Math.sin(angle)*22
+  );
 
-        for(let i=0; i<180; i++) {
-            let w = Math.random() * 12 + 4, h = 5.5, d = Math.random() * 4 + 1.5;
-            let cube = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
-            let px = (Math.random() - 0.5) * 320;
-            let pz = (Math.random() - 0.5) * 320;
-            if(Math.abs(px) < 12 && Math.abs(pz) < 12) px += 25; // Başlangıç güvenli bölge
-            
-            cube.position.set(px, h/2, pz);
-            cube.rotation.y = (Math.random() - 0.5) * Math.PI; // Tamamen serbest açılar (Geometrik hissi yok eder)
-            scene.add(cube);
-            walls.push(new THREE.Box3().setFromObject(cube));
-        }
+  danger.textContent="⚠ CANAVAR UYANDI!";
+}
 
-        // Harita Sınırları
-        walls.push(new THREE.Box3(new THREE.Vector3(-201,0,-201), new THREE.Vector3(-199,6,201)));
-        walls.push(new THREE.Box3(new THREE.Vector3(199,0,-201), new THREE.Vector3(201,6,201)));
-        walls.push(new THREE.Box3(new THREE.Vector3(-201,0,-201), new THREE.Vector3(201,6,-199)));
-        walls.push(new THREE.Box3(new THREE.Vector3(-201,0,199), new THREE.Vector3(201,6,201)));
+function monsterAI(dt){
+  if(!monsterActive)return;
 
-        // 3 Anahtar
-        for(let i=0; i<3; i++) {
-            let keyGeo = new THREE.BoxGeometry(0.7, 0.2, 1.2);
-            let keyMat = new THREE.MeshStandardMaterial({ color: 0xfde047, metalness: 0.9, roughness: 0.1 });
-            let keyMesh = new THREE.Mesh(keyGeo, keyMat);
-            keyMesh.position.set((Math.random() - 0.5) * 280, 0.15, (Math.random() - 0.5) * 280);
-            scene.add(keyMesh);
-            keys.push({ mesh: keyMesh, collected: false });
-        }
+  const target=new THREE.Vector3(
+    camera.position.x,
+    0,
+    camera.position.z
+  );
 
-        // 3 Kapı
-        for(let i=0; i<3; i++) {
-            let doorGeo = new THREE.BoxGeometry(3, 4.8, 0.4);
-            let doorMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.6 });
-            let doorMesh = new THREE.Mesh(doorGeo, doorMat);
-            doorMesh.position.set((Math.random() - 0.5) * 280, 2.4, (Math.random() - 0.5) * 280);
-            scene.add(doorMesh);
-            doors.push({ mesh: doorMesh, opened: false });
-        }
+  const dir=target.clone().sub(monster.position);
+  const dist=dir.length();
 
-        // 2 Adet Selin (İksir)
-        for(let i=0; i<2; i++) {
-            let selinGeo = new THREE.CylinderGeometry(0.35, 0.35, 1.0, 16);
-            let selinMat = new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x6b21a8 });
-            let selinMesh = new THREE.Mesh(selinGeo, selinMat);
-            selinMesh.position.set((Math.random() - 0.5) * 280, 0.5, (Math.random() - 0.5) * 280);
-            scene.add(selinMesh);
-            selins.push({ mesh: selinMesh, collected: false });
-        }
+  if(dist>.01){
+    dir.normalize();
 
-        // -----------------------------------------------------------------
-        // GEOMETRİK OLMAYAN - TAMAMEN ORGANİK VE KORKUNÇ FOTOGERÇEKÇİ CANAVAR MODELİ
-        // -----------------------------------------------------------------
-        const monsterGroup = new THREE.Group();
-        const organicSkin = new THREE.MeshStandardMaterial({ color: 0x1f1917, roughness: 0.95, bumpScale: 0.05 });
+    /*
+      Duvarlara rağmen doğrudan yaklaşır,
+      fakat hız düşük tutulduğu için oyuncunun kaçması mümkün.
+    */
+    monster.position.addScaledVector(dir,dt*2.05);
 
-        // Eğri Gövde (Kutu Değil, Küre ve Silindir Kombinasyonuyla Organik Yapı)
-        let mainTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.8, 3.2, 12), organicSkin);
-        mainTorso.position.y = 1.8;
-        monsterGroup.add(mainTorso);
+    monster.lookAt(
+      camera.position.x,
+      monster.position.y+1.3,
+      camera.position.z
+    );
+  }
 
-        // Deforme Olmuş Kafatası
-        let deformHead = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 16), organicSkin);
-        deformHead.position.set(0, 3.5, 0.1);
-        monsterGroup.add(deformHead);
+  if(dist<1.7){
+    danger.textContent="☠ CANAVAR ÇOK YAKIN!";
 
-        // Korkunç Parlayan Gözler
-        let eyeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-        let eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
-        eye1.position.set(-0.25, 3.6, 0.6);
-        let eye2 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
-        eye2.position.set(0.25, 3.6, 0.6);
-        monsterGroup.add(eye1);
-        monsterGroup.add(eye2);
+    attackTimer+=dt;
 
-        // Uzun, Sarkan Organik Kollar
-        let longArm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.25, 4.2, 8), organicSkin);
-        longArm1.rotation.z = 0.4;
-        longArm1.position.set(-1.2, 1.5, 0);
-        monsterGroup.add(longArm1);
+    if(attackTimer>1.4){
+      attackTimer=0;
 
-        let longArm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.25, 4.2, 8), organicSkin);
-        longArm2.rotation.z = -0.4;
-        longArm2.position.set(1.2, 1.5, 0);
-        monsterGroup.add(longArm2);
+      camera.position.x-=dir.x*2;
+      camera.position.z-=dir.z*2;
 
-        monsterGroup.position.set(70, 0, 70);
-        scene.add(monsterGroup);
-        monster = monsterGroup;
-        monsterBox = new THREE.Box3().setFromObject(monster);
-
-        camera.position.set(0, 2, 0);
-
-        // Kontroller
-        window.addEventListener('click', () => {
-            if(isPlaying && !/Android|iPhone/i.test(navigator.userAgent)) document.body.requestPointerLock();
-        });
-        document.addEventListener('mousemove', e => {
-            if(document.pointerLockElement === document.body) {
-                yaw -= e.movementX * 0.002;
-                pitch -= e.movementY * 0.002;
-                pitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, pitch));
-                camera.rotation.set(pitch, yaw, 0, 'YXZ');
-            }
-        });
-
-        animate();
+      danger.textContent="☠ YAKALANDIN! KAÇ!";
     }
+  }else{
+    danger.textContent="⚠ CANAVAR SENİ ARIYOR...";
+  }
+}
 
-    let keysDown = {};
-    window.addEventListener('keydown', e => {
-        keysDown[e.code] = true;
-        if(e.code === 'KeyF') useSelin();
-    });
-    window.addEventListener('keyup', e => {
-        keysDown[e.code] = false;
-        if(e.code === 'KeyE') resetInteracting();
-    });
+/* ---------- FINAL DARK AREA ---------- */
 
-    function resetInteracting() {
-        interactTimer = 0;
-        document.getElementById('interactionPrompt').style.display = 'none';
+let darkness=0;
+
+function updateDarkness(){
+  /*
+    İlerledikçe ortam kararıyor.
+  */
+  const z=camera.position.z;
+
+  if(z<-18){
+    darkness=Math.min(1,(-z-18)/45);
+
+    scene.background.lerp(
+      new THREE.Color(0x000000),
+      darkness*.04
+    );
+
+    scene.fog.color.lerp(
+      new THREE.Color(0x000000),
+      darkness*.04
+    );
+
+    scene.fog.density=.025+darkness*.035;
+  }
+}
+
+/* ---------- ANIMATION ---------- */
+
+const clock=new THREE.Clock();
+
+function animate(){
+  requestAnimationFrame(animate);
+
+  const dt=Math.min(clock.getDelta(),.05);
+
+  /* CAMERA */
+  camera.rotation.order="YXZ";
+  camera.rotation.y=player.yaw;
+  camera.rotation.x=player.pitch;
+
+  /* MOVEMENT */
+  const forward=new THREE.Vector3(
+    -Math.sin(player.yaw),
+    0,
+    -Math.cos(player.yaw)
+  );
+
+  const right=new THREE.Vector3(
+    Math.cos(player.yaw),
+    0,
+    -Math.sin(player.yaw)
+  );
+
+  const move=new THREE.Vector3();
+
+  if(keysDown.KeyW)move.add(forward);
+  if(keysDown.KeyS)move.sub(forward);
+  if(keysDown.KeyD)move.add(right);
+  if(keysDown.KeyA)move.sub(right);
+
+  if(move.lengthSq()>0)move.normalize();
+
+  const speed=keysDown.ShiftLeft||keysDown.ShiftRight
+    ?player.sprint
+    :player.speed;
+
+  const next=camera.position.clone()
+    .addScaledVector(move,dt*speed);
+
+  next.y=1.7;
+
+  if(!blocked(next)){
+    camera.position.copy(next);
+  }else{
+    /*
+      X/Z ayrı kontrol ile duvar köşelerinde
+      daha doğal hareket.
+    */
+    const tryX=camera.position.clone();
+    tryX.x=next.x;
+    if(!blocked(tryX))camera.position.x=next.x;
+
+    const tryZ=camera.position.clone();
+    tryZ.z=next.z;
+    if(!blocked(tryZ))camera.position.z=next.z;
+  }
+
+  /* KEYS */
+  const t=performance.now()*.002;
+
+  for(const k of keys){
+    if(k.collected)continue;
+
+    k.group.rotation.y+=dt*2;
+    k.group.position.y=k.baseY+Math.sin(t+k.index)*.15;
+
+    if(camera.position.distanceTo(k.group.position)<1.35){
+      collectKey(k);
     }
+  }
 
-    function useSelin() {
-        if(selinItems > 0 && monsterFrozenTime <= 0) {
-            selinItems--;
-            monsterFrozenTime = 5.0; // Canavarı tam 5 saniye dondurur
-            document.getElementById('selinCount').innerText = selinItems;
-        }
+  /* TOOLS */
+  tools.forEach((o,i)=>{
+    o.group.rotation.y+=dt*(.7+i*.08);
+    o.group.position.y=.35+
+      Math.sin(t*.8+o.phase)*.08;
+  });
+
+  /* DOORS */
+  doors.forEach(d=>{
+    if(d.open && d.object.rotation.y<Math.PI/2){
+      d.object.rotation.y+=dt*1.8;
     }
+  });
 
-    function actionButtonPress() {
-        checkInteractions(1.0);
-    }
+  /* MONSTER EVERY ~5 SEC */
+  monsterTimer+=dt;
 
-    function checkCollision(pos) {
-        playerBox.setFromCenterAndSize(pos, new THREE.Vector3(1.2, 3, 1.2));
-        for(let w of walls) {
-            if(playerBox.intersectsBox(w)) return true;
-        }
-        return false;
-    }
+  if(monsterTimer>=5){
+    monsterTimer=0;
+    activateMonster();
+  }
 
-    function checkInteractions(delta) {
-        let pPos = camera.position;
-        let prompt = document.getElementById('interactionPrompt');
-        let found = false;
+  monsterAI(dt);
+  updateDarkness();
 
-        for(let s of selins) {
-            if(!s.collected && pPos.distanceTo(s.mesh.position) < 3.5) {
-                s.collected = true;
-                scene.remove(s.mesh);
-                selinItems++;
-                document.getElementById('selinCount').innerText = selinItems;
-                return;
-            }
-        }
+  /* lights flicker in dark zone */
+  if(darkness>.25){
+    mainLight.intensity=.8+
+      Math.sin(performance.now()*.015)*.15;
+  }
 
-        for(let k of keys) {
-            if(!k.collected && pPos.distanceTo(k.mesh.position) < 3.0) {
-                found = true;
-                prompt.style.display = 'block';
-                prompt.innerText = "E tuşuna basılı tut (Anahtar alınıyor...)";
-                if(keysDown['KeyE'] || /Android|iPhone/i.test(navigator.userAgent)) {
-                    interactTimer += delta;
-                    if(interactTimer >= 1.0) {
-                        k.collected = true;
-                        scene.remove(k.mesh);
-                        collectedKeys++;
-                        document.getElementById('keyCount').innerText = collectedKeys;
-                        resetInteracting();
-                    }
-                }
-                return;
-            }
-        }
+  renderer.render(scene,camera);
+}
 
-        for(let d of doors) {
-            if(!d.opened && pPos.distanceTo(d.mesh.position) < 3.5) {
-                if(collectedKeys > openedDoors) {
-                    found = true;
-                    prompt.style.display = 'block';
-                    prompt.innerText = "E tuşuna basılı tut (Kapı açılıyor...)";
-                    if(keysDown['KeyE'] || /Android|iPhone/i.test(navigator.userAgent)) {
-                        interactTimer += delta;
-                        if(interactTimer >= 1.0) {
-                            d.opened = true;
-                            d.mesh.material.color.set(0x15803d);
-                            openedDoors++;
-                            document.getElementById('doorCount').innerText = openedDoors;
-                            resetInteracting();
+animate();
 
-                            if(openedDoors >= 3) {
-                                isPlaying = false;
-                                document.getElementById('hud').style.display = 'none';
-                                document.getElementById('gameWin').style.display = 'flex';
-                                document.getElementById('winText').innerText = `Tebrikler! Devasa ve karmaşık Backrooms labirentinden başarıyla kaçtın.\nToplam Süre: ${Math.floor(gameTime)} saniye.`;
-                            }
-                        }
-                    }
-                } else {
-                    prompt.style.display = 'block';
-                    prompt.innerText = "Bu kapıyı açmak için yeterli anahtarın yok!";
-                }
-                return;
-            }
-        }
+/* ---------- RESIZE ---------- */
 
-        if(!found) {
-            prompt.style.display = 'none';
-            interactTimer = 0;
-        }
-    }
-
-    function animate() {
-        if(!isPlaying) return;
-        requestAnimationFrame(animate);
-
-        let delta = clock.getDelta();
-        gameTime += delta;
-        document.getElementById('timer').innerText = Math.floor(gameTime);
-
-        if(monsterFrozenTime > 0) {
-            monsterFrozenTime -= delta;
-        }
-
-        let fwd = Number(keysDown['W'] || moveForward) - Number(keysDown['S'] || moveBackward);
-        let side = Number(keysDown['D'] || moveRight) - Number(keysDown['A'] || moveLeft);
-        
-        let moveSpeed = 7.5 * delta;
-        let forwardVec = new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0), yaw);
-        let rightVec = new THREE.Vector3(1,0,0).applyAxisAngle(new THREE.Vector3(0,1,0), yaw);
-
-        let nextPos = camera.position.clone();
-        if(keysDown['W'] || moveForward) nextPos.addScaledVector(forwardVec, moveSpeed);
-        if(keysDown['S'] || moveBackward) nextPos.addScaledVector(forwardVec, -moveSpeed);
-        if(keysDown['A'] || moveLeft) nextPos.addScaledVector(rightVec, -moveSpeed);
-        if(keysDown['D'] || moveRight) nextPos.addScaledVector(rightVec, moveSpeed);
-
-        if(!checkCollision(nextPos)) {
-            camera.position.copy(nextPos);
-        }
-
-        checkInteractions(delta);
-
-        // Canavar Hareket Mekaniği
-        if(monsterFrozenTime <= 0) {
-            let dx = camera.position.x - monster.position.x;
-            let dz = camera.position.z - monster.position.z;
-            let dist = Math.sqrt(dx*dx + dz*dz);
-            if(dist > 1.3) {
-                monster.position.x += (dx/dist) * 4.0 * delta;
-                monster.position.z += (dz/dist) * 4.0 * delta;
-                monster.lookAt(camera.position.x, monster.position.y, camera.position.z);
-                monsterBox.setFromObject(monster);
-            } else {
-                isPlaying = false;
-                document.getElementById('hud').style.display = 'none';
-                document.getElementById('gameOver').style.display = 'flex';
-            }
-        }
-
-        renderer.render(scene, camera);
-    }
-
-    window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-    });
+addEventListener("resize",()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
 </script>
-
 </body>
 </html>
