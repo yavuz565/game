@@ -181,12 +181,11 @@ scene.background = new THREE.Color(fogColor);
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth/window.innerHeight, 0.05, 120);
 camera.rotation.order = 'YXZ';
 
-const renderer = new THREE.WebGLRenderer({ antialias:true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.7));
+const renderer = new THREE.WebGLRenderer({ antialias:false, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.enabled = false;
 document.body.appendChild(renderer.domElement);
 
 function requestLockSafe(){
@@ -402,8 +401,6 @@ const distFromStart = bfsDistances(startCell.i, startCell.j);
    WALLS (instanced) + collision boxes
 ============================================================ */
 const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness:0.92, metalness:0.02 });
-const wallBoxes = []; // {minX,maxX,minZ,maxZ}
-const wallSegments = []; // for raycasting line-of-sight
 
 let vCount=0, hCount=0;
 for(let i=0;i<=GRID;i++)for(let j=0;j<GRID;j++){
@@ -419,8 +416,6 @@ const vGeo = new THREE.BoxGeometry(WALL_T, WALL_H, CELL);
 const hGeo = new THREE.BoxGeometry(CELL, WALL_H, WALL_T);
 const vMesh = new THREE.InstancedMesh(vGeo, wallMat, Math.max(vCount,1));
 const hMesh = new THREE.InstancedMesh(hGeo, wallMat, Math.max(hCount,1));
-vMesh.castShadow = false; vMesh.receiveShadow = true;
-hMesh.castShadow = false; hMesh.receiveShadow = true;
 
 const dummy = new THREE.Object3D();
 let vi=0, hi=0;
@@ -431,8 +426,6 @@ for(let i=0;i<=GRID;i++)for(let j=0;j<GRID;j++){
   dummy.position.set(x, WALL_H/2, z);
   dummy.updateMatrix();
   vMesh.setMatrixAt(vi++, dummy.matrix);
-  wallBoxes.push({minX:x-WALL_T/2-PLAYER_R, maxX:x+WALL_T/2+PLAYER_R, minZ:z-CELL/2, maxZ:z+CELL/2});
-  wallSegments.push({x1:x,z1:z-CELL/2,x2:x,z2:z+CELL/2});
 }
 for(let j=0;j<=GRID;j++)for(let i=0;i<GRID;i++){
   const isWall = (j===0||j===GRID) ? true : maze[i][j-1].S;
@@ -441,16 +434,36 @@ for(let j=0;j<=GRID;j++)for(let i=0;i<GRID;i++){
   dummy.position.set(x, WALL_H/2, z);
   dummy.updateMatrix();
   hMesh.setMatrixAt(hi++, dummy.matrix);
-  wallBoxes.push({minX:x-CELL/2, maxX:x+CELL/2, minZ:z-WALL_T/2-PLAYER_R, maxZ:z+WALL_T/2+PLAYER_R});
-  wallSegments.push({x1:x-CELL/2,z1:z,x2:x+CELL/2,z2:z});
 }
 scene.add(vMesh, hMesh);
 
-// Circle-vs-AABB resolver (wallBoxes are pre-padded by PLAYER_R so the player collides
-// against them directly; rawWallBoxes un-pads them back for general-purpose use, e.g. monster LOS)
-const rawWallBoxes = wallBoxes.map(b=>({minX:b.minX+PLAYER_R, maxX:b.maxX-PLAYER_R, minZ:b.minZ+PLAYER_R, maxZ:b.maxZ-PLAYER_R}));
+// Cell-local wall lookup: each cell already knows its own N/S/E/W wall flags,
+// so collision/line-of-sight only ever need to check a tiny 3x3 neighbourhood
+// of cells instead of scanning every wall in the whole map every frame.
+function cellWallBoxes(i,j){
+  if(i<0||i>=GRID||j<0||j>=GRID) return null;
+  const c = maze[i][j];
+  const boxes = [];
+  const cx = worldX(i)+CELL/2, cz = worldZ(j)+CELL/2;
+  if(c.N){ const z=worldZ(j); boxes.push({minX:cx-CELL/2,maxX:cx+CELL/2,minZ:z-WALL_T/2,maxZ:z+WALL_T/2}); }
+  if(c.S){ const z=worldZ(j)+CELL; boxes.push({minX:cx-CELL/2,maxX:cx+CELL/2,minZ:z-WALL_T/2,maxZ:z+WALL_T/2}); }
+  if(c.W){ const x=worldX(i); boxes.push({minX:x-WALL_T/2,maxX:x+WALL_T/2,minZ:cz-CELL/2,maxZ:cz+CELL/2}); }
+  if(c.E){ const x=worldX(i)+CELL; boxes.push({minX:x-WALL_T/2,maxX:x+WALL_T/2,minZ:cz-CELL/2,maxZ:cz+CELL/2}); }
+  return boxes;
+}
+function nearbyWallBoxes(x,z){
+  const ci = clamp(Math.floor(x/CELL + GRID/2), 0, GRID-1);
+  const cj = clamp(Math.floor(z/CELL + GRID/2), 0, GRID-1);
+  const boxes = [];
+  for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){
+    const bs = cellWallBoxes(ci+di, cj+dj);
+    if(bs) for(const b of bs) boxes.push(b);
+  }
+  return boxes;
+}
 
-function collide(pos, radius, boxes){
+function collide(pos, radius){
+  const boxes = nearbyWallBoxes(pos.x, pos.z);
   for(const w of boxes){
     const closestX = clamp(pos.x, w.minX, w.maxX);
     const closestZ = clamp(pos.z, w.minZ, w.maxZ);
@@ -466,12 +479,14 @@ function collide(pos, radius, boxes){
 }
 
 function lineOfSight(x1,z1,x2,z2){
-  // sample the segment against wall segments (cheap ray march)
-  const steps = 24;
+  // both endpoints are always close together (only called within a short radius),
+  // so only the walls near them can possibly block the view
+  const boxes = nearbyWallBoxes(x1,z1).concat(nearbyWallBoxes(x2,z2));
+  const steps = 18;
   for(let s=1;s<steps;s++){
     const t = s/steps;
     const px = x1+(x2-x1)*t, pz = z1+(z2-z1)*t;
-    for(const b of rawWallBoxes){
+    for(const b of boxes){
       if(px>b.minX-0.05 && px<b.maxX+0.05 && pz>b.minZ-0.05 && pz<b.maxZ+0.05) return false;
     }
   }
@@ -495,29 +510,36 @@ ceiling.rotation.x = Math.PI/2;
 ceiling.position.y = WALL_H;
 scene.add(ceiling);
 
-/* light fixtures scattered around, glowing + a handful of real lights */
+/* light fixtures scattered around, glowing + a small budget of real lights */
 const flickerLights = [];
 const fixtureGeo = new THREE.PlaneGeometry(CELL*0.5, CELL*0.28);
 const fixtureMat = new THREE.MeshBasicMaterial({ color:0xfff6d8 });
-let realLightBudget = 26;
+const fixtureSpots = [];
 for(let i=1;i<GRID;i+=2){
   for(let j=1;j<GRID;j+=2){
-    if(Math.random()<0.55){
-      const c = cellCenter(i,j);
-      const f = new THREE.Mesh(fixtureGeo, fixtureMat);
-      f.rotation.x = Math.PI/2;
-      f.position.set(c.x, WALL_H-0.02, c.z);
-      scene.add(f);
-      if(realLightBudget>0 && Math.random()<0.5){
-        realLightBudget--;
-        const pl = new THREE.PointLight(0xfff2c8, 0.75, CELL*3.2, 2);
-        pl.position.set(c.x, WALL_H-0.4, c.z);
-        pl.userData.flickerSeed = Math.random()*100;
-        scene.add(pl);
-        flickerLights.push(pl);
-      }
-    }
+    if(Math.random()<0.55) fixtureSpots.push(cellCenter(i,j));
   }
+}
+const fixtureMesh = new THREE.InstancedMesh(fixtureGeo, fixtureMat, Math.max(fixtureSpots.length,1));
+const fdummy = new THREE.Object3D();
+fdummy.rotation.x = Math.PI/2;
+fixtureSpots.forEach((c, idx)=>{
+  fdummy.position.set(c.x, WALL_H-0.02, c.z);
+  fdummy.updateMatrix();
+  fixtureMesh.setMatrixAt(idx, fdummy.matrix);
+});
+scene.add(fixtureMesh);
+
+let realLightBudget = 6; // keep real-time lights low - each one is costly for every pixel on screen
+const shuffledSpots = fixtureSpots.slice().sort(()=>Math.random()-0.5);
+for(const c of shuffledSpots){
+  if(realLightBudget<=0) break;
+  realLightBudget--;
+  const pl = new THREE.PointLight(0xfff2c8, 1.0, CELL*4.2, 2);
+  pl.position.set(c.x, WALL_H-0.4, c.z);
+  pl.userData.flickerSeed = Math.random()*100;
+  scene.add(pl);
+  flickerLights.push(pl);
 }
 
 /* ============================================================
@@ -577,7 +599,7 @@ function findWallForHole(i,j){
 
 function makeKeyMesh(){
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({color:0xd4af37, metalness:0.85, roughness:0.28, emissive:0x3a2b05, emissiveIntensity:0.5});
+  const mat = new THREE.MeshStandardMaterial({color:0xd4af37, metalness:0.85, roughness:0.28, emissive:0x6b4d08, emissiveIntensity:0.9});
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.55,10), mat);
   shaft.rotation.z = Math.PI/2;
   g.add(shaft);
@@ -590,8 +612,6 @@ function makeKeyMesh(){
     tooth.position.set(0.16+t*0.08, -0.1, 0);
     g.add(tooth);
   }
-  const light = new THREE.PointLight(0xffdd77, 0.55, 2.4, 2);
-  g.add(light);
   return g;
 }
 function makeHoleMesh(){
@@ -604,16 +624,18 @@ function makeHoleMesh(){
   socket.rotation.x = Math.PI/2;
   socket.position.z = 0.045;
   g.add(socket);
-  const indicator = new THREE.PointLight(0xff4433, 0.55, 1.6, 2);
-  indicator.position.z = 0.12;
+  // unlit indicator dot - always visibly colored without needing a real light
+  const indicatorMat = new THREE.MeshBasicMaterial({color:0xff4433});
+  const indicator = new THREE.Mesh(new THREE.CircleGeometry(0.05,10), indicatorMat);
+  indicator.position.z = 0.09;
   g.add(indicator);
-  g.userData.indicator = indicator;
+  g.userData.indicator = indicatorMat;
   g.userData.socketMat = socketMat;
   return g;
 }
 function makeStunItemMesh(){
   const g = new THREE.Group();
-  const coreMat = new THREE.MeshStandardMaterial({color:0x66e0ff, emissive:0x1fa0c8, emissiveIntensity:1.2, metalness:0.2, roughness:0.15});
+  const coreMat = new THREE.MeshStandardMaterial({color:0x66e0ff, emissive:0x2fc0e8, emissiveIntensity:1.6, metalness:0.2, roughness:0.15});
   const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.16,0), coreMat);
   g.add(core);
   const ringMat = new THREE.MeshStandardMaterial({color:0x565a5e, metalness:0.85, roughness:0.35});
@@ -622,8 +644,6 @@ function makeStunItemMesh(){
     ring.rotation.x = Math.PI/2 + r*0.7;
     g.add(ring);
   }
-  const light = new THREE.PointLight(0x66e0ff, 0.7, 3.2, 2);
-  g.add(light);
   g.userData.core = core;
   return g;
 }
@@ -866,7 +886,7 @@ function updatePlayer(dt){
     player.pos.x += mx*speed*dt;
     player.pos.z += mz*speed*dt;
   }
-  collide(player.pos, PLAYER_R, rawWallBoxes);
+  collide(player.pos, PLAYER_R);
   player.pos.x = clamp(player.pos.x, -HALF+0.3, HALF-0.3);
   player.pos.z = clamp(player.pos.z, -HALF+0.3, HALF-0.3);
   camera.position.set(player.pos.x, EYE_H, player.pos.z);
@@ -896,7 +916,6 @@ function tryInteract(){
       heldKeys--;
       it.filled=true;
       it.mesh.userData.indicator.color.set(0x33ff55);
-      it.mesh.userData.indicator.intensity = 0.9;
       it.mesh.userData.socketMat.emissive = new THREE.Color(0x224411);
       filledHoles++;
       updateHUD();
