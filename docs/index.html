@@ -131,20 +131,21 @@
 /* ============================================================
    AYARLAR
 ============================================================ */
-const GRID        = 17;          // haritanın hücre sayısı (NxN) - büyük harita
-const CELL        = 6.4;         // her hücrenin metre cinsinden boyutu
-const WALL_H      = 3.3;
+const GRID        = 13;          // haritanın hücre sayısı (NxN)
+const CELL        = 8.6;         // her hücrenin metre cinsinden boyutu - genis oda/koridor hissi
+const WALL_H      = 3.4;
 const WALL_T      = 0.28;
 const EYE_H       = 1.65;
 const PLAYER_R    = 0.38;
-const PLAYER_SPEED= 4.2;
-const RUN_MULT    = 1.55;
-const MONSTER_CHASE_SPEED = 3.35;
-const MONSTER_WANDER_SPEED = 1.55;
-const CATCH_DIST  = 1.05;
-const STUN_RANGE  = 6.5;
+const PLAYER_SPEED= 5.6;
+const RUN_MULT    = 1.7;
+const MONSTER_CHASE_SPEED = 5.4;
+const MONSTER_WANDER_SPEED = 2.6;
+const CATCH_DIST  = 1.1;
+const STUN_RANGE  = 7.5;
 const STUN_TIME   = 5.0;
-const INTERACT_RANGE = 2.6;
+const INTERACT_RANGE = 2.8;
+const MONSTER_SIGHT_RANGE = 24;   // canavarin seni fark edebilecegi mesafe
 
 const HALF = (GRID*CELL)/2;
 function worldX(i){ return (i-GRID/2)*CELL; }
@@ -758,12 +759,24 @@ const monster = {
 
 function pickWanderTarget(){
   let tries=0;
+  // most of the time patrol locally, but sometimes drift roughly toward the
+  // player's area so it doesn't just vanish into a far corner of the map
+  const headTowardPlayer = Math.random() < 0.4;
   while(tries<20){
     tries++;
-    const i=(Math.random()*GRID)|0, j=(Math.random()*GRID)|0;
+    let i,j;
+    if(headTowardPlayer){
+      const pi = clamp(Math.floor(player.pos.x/CELL + GRID/2), 0, GRID-1);
+      const pj = clamp(Math.floor(player.pos.z/CELL + GRID/2), 0, GRID-1);
+      i = clamp(pi + (((Math.random()*7)|0)-3), 0, GRID-1);
+      j = clamp(pj + (((Math.random()*7)|0)-3), 0, GRID-1);
+    } else {
+      i = clamp(monster.cell[0] + (((Math.random()*9)|0)-4), 0, GRID-1);
+      j = clamp(monster.cell[1] + (((Math.random()*9)|0)-4), 0, GRID-1);
+    }
     if(distFromStart[i][j]>=0){
       const p = bfsPath(monster.cell[0], monster.cell[1], i, j);
-      if(p && p.length>2) return p;
+      if(p && p.length>1) return p;
     }
   }
   return [];
@@ -781,7 +794,7 @@ function updateMonster(dt){
   }
 
   const dPlayer = Math.hypot(monster.pos.x-player.pos.x, monster.pos.z-player.pos.z);
-  const canSee = dPlayer < 16 && lineOfSight(monster.pos.x, monster.pos.z, player.pos.x, player.pos.z);
+  const canSee = dPlayer < MONSTER_SIGHT_RANGE && lineOfSight(monster.pos.x, monster.pos.z, player.pos.x, player.pos.z);
 
   if(canSee || dPlayer < 3.2){
     monster.mode = 'chase';
@@ -985,15 +998,15 @@ function thump(){
   o.start(); o.stop(audioCtx.currentTime+0.4);
 }
 function updateHeartbeat(dPlayer, dt){
-  const near = monster.mode==='chase' && dPlayer<18;
+  const near = monster.mode==='chase' && dPlayer<MONSTER_SIGHT_RANGE;
   if(near){
-    const period = clamp(dPlayer/18,0.18,1)*0.75+0.18; // seconds
+    const period = clamp(dPlayer/MONSTER_SIGHT_RANGE,0.18,1)*0.75+0.18; // seconds
     heartbeatCountdown -= dt;
     if(heartbeatCountdown<=0){
       thump();
       heartbeatCountdown = period;
     }
-    dangerFlash.style.background = 'rgba(120,0,0,' + clamp((18-dPlayer)/18,0,0.35) + ')';
+    dangerFlash.style.background = 'rgba(120,0,0,' + clamp((MONSTER_SIGHT_RANGE-dPlayer)/MONSTER_SIGHT_RANGE,0,0.35) + ')';
   } else {
     heartbeatCountdown = 0;
     dangerFlash.style.background='rgba(120,0,0,0)';
