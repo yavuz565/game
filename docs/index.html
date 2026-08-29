@@ -145,6 +145,7 @@ const STUN_RANGE  = 7.5;
 const STUN_TIME   = 5.0;
 const INTERACT_RANGE = 2.8;
 const MONSTER_SIGHT_RANGE = 24;   // canavarin seni fark edebilecegi mesafe
+const JUMPSCARE_DURATION = 0.9;   // yakalanma anindaki sure (saniye)
 
 const HALF = (GRID*CELL)/2;
 function worldX(i){ return (i-GRID/2)*CELL; }
@@ -843,7 +844,7 @@ function updateMonster(dt){
   monsterMesh.position.set(monster.pos.x, 0, monster.pos.z);
   blobShadow.position.set(monster.pos.x, 0.02, monster.pos.z);
 
-  if(dPlayer < CATCH_DIST) triggerLose();
+  if(dPlayer < CATCH_DIST) startJumpscare();
 }
 
 /* ============================================================
@@ -1003,6 +1004,42 @@ function thump(){
   o.connect(g).connect(audioCtx.destination);
   o.start(); o.stop(audioCtx.currentTime+0.4);
 }
+function jumpscareSound(){
+  if(!audioCtx) return;
+  const now = audioCtx.currentTime;
+  // harsh noise burst (the "shriek" texture)
+  const bufferSize = Math.floor(audioCtx.sampleRate*0.5);
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for(let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1) * (1-i/bufferSize);
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buffer;
+  const noiseGain = audioCtx.createGain();
+  noiseGain.gain.setValueAtTime(0.55, now);
+  noiseGain.gain.exponentialRampToValueAtTime(0.001, now+0.5);
+  noise.connect(noiseGain).connect(audioCtx.destination);
+  noise.start(now);
+  // descending screech
+  const scr = audioCtx.createOscillator();
+  scr.type='sawtooth';
+  scr.frequency.setValueAtTime(1300, now);
+  scr.frequency.exponentialRampToValueAtTime(70, now+0.7);
+  const scrGain = audioCtx.createGain();
+  scrGain.gain.setValueAtTime(0.32, now);
+  scrGain.gain.exponentialRampToValueAtTime(0.001, now+0.7);
+  scr.connect(scrGain).connect(audioCtx.destination);
+  scr.start(now); scr.stop(now+0.75);
+  // sub-bass hit for physical impact
+  const sub = audioCtx.createOscillator();
+  sub.type='sine';
+  sub.frequency.setValueAtTime(95, now);
+  sub.frequency.exponentialRampToValueAtTime(32, now+0.3);
+  const subGain = audioCtx.createGain();
+  subGain.gain.setValueAtTime(0.7, now);
+  subGain.gain.exponentialRampToValueAtTime(0.001, now+0.35);
+  sub.connect(subGain).connect(audioCtx.destination);
+  sub.start(now); sub.stop(now+0.4);
+}
 function updateHeartbeat(dPlayer, dt){
   const near = monster.mode==='chase' && dPlayer<MONSTER_SIGHT_RANGE;
   if(near){
@@ -1055,6 +1092,43 @@ function triggerLose(){
   document.getElementById('loseTime').textContent = 'Hayatta kalma suren: ' + formatTime(elapsed);
   gameUI.classList.add('hidden');
   loseScreen.classList.remove('hidden');
+  dangerFlash.style.background = 'rgba(120,0,0,0)';
+}
+
+let jumpscareT = -1;
+function startJumpscare(){
+  if(jumpscareT>=0 || gameState!=='playing') return;
+  jumpscareT = 0;
+  gameState = 'jumpscare';
+  promptEl.style.display = 'none';
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('crosshair').style.display = 'none';
+  jumpscareSound();
+}
+const __headWorldPos = new THREE.Vector3();
+const __camShakeTarget = new THREE.Vector3();
+function updateJumpscare(dt){
+  jumpscareT += dt;
+  monsterMesh.userData.head.getWorldPosition(__headWorldPos);
+
+  // whip the camera right up into the creature's face
+  const zoomT = Math.min(1, jumpscareT/0.18);
+  const ease = 1-Math.pow(1-zoomT,3);
+  __camShakeTarget.set(__headWorldPos.x, __headWorldPos.y+0.02, __headWorldPos.z+0.5);
+  camera.position.lerp(__camShakeTarget, Math.max(ease,0.35));
+
+  const shake = 0.06 * Math.max(0, 1-jumpscareT/JUMPSCARE_DURATION);
+  camera.position.x += (Math.random()-0.5)*shake;
+  camera.position.y += (Math.random()-0.5)*shake;
+  camera.lookAt(__headWorldPos.x+(Math.random()-0.5)*shake*0.5, __headWorldPos.y, __headWorldPos.z);
+
+  // strobing red eyes / flash
+  const strobe = Math.floor(jumpscareT*22)%2===0;
+  dangerFlash.style.background = strobe ? 'rgba(200,10,10,0.5)' : 'rgba(0,0,0,0.25)';
+  const eyeGlow = 2.4 + Math.random()*3.5;
+  monsterMesh.traverse(o=>{ if(o.material && o.material.emissive && o.material.emissiveIntensity>1) o.material.emissiveIntensity = eyeGlow; });
+
+  if(jumpscareT >= JUMPSCARE_DURATION) triggerLose();
 }
 
 const clock = new THREE.Clock();
@@ -1073,6 +1147,8 @@ function animate(){
     updateHeartbeat(dPlayer, dt);
     playerLight.intensity = 0.85 + Math.sin(t*7)*0.05;
     timerDisplay.textContent = formatTime(elapsed);
+  } else if(gameState==='jumpscare'){
+    updateJumpscare(dt);
   }
   renderer.render(scene, camera);
 }
