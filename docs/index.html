@@ -886,13 +886,21 @@ function updatePlayer(dt){
   if(keysDown['KeyD']){ mx+=right.x; mz+=right.z; }
   if(keysDown['KeyA']){ mx-=right.x; mz-=right.z; }
   const len = Math.hypot(mx,mz);
-  const speed = PLAYER_SPEED;
   if(len>0){
     mx/=len; mz/=len;
-    player.pos.x += mx*speed*dt;
-    player.pos.z += mz*speed*dt;
+    // move in small sub-steps (with a collision check after each one) so that at high
+    // speed / low framerate the player can't cover more distance in one jump than a
+    // wall is thick and tunnel straight through it
+    const totalDist = PLAYER_SPEED*dt;
+    const maxStep = 0.12;
+    const steps = Math.max(1, Math.ceil(totalDist/maxStep));
+    const stepDist = totalDist/steps;
+    for(let s=0;s<steps;s++){
+      player.pos.x += mx*stepDist;
+      player.pos.z += mz*stepDist;
+      collide(player.pos, PLAYER_R);
+    }
   }
-  collide(player.pos, PLAYER_R);
   player.pos.x = clamp(player.pos.x, -HALF+0.3, HALF-0.3);
   player.pos.z = clamp(player.pos.z, -HALF+0.3, HALF-0.3);
   camera.position.set(player.pos.x, EYE_H, player.pos.z);
